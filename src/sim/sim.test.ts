@@ -78,7 +78,10 @@ describe('fantasy events', () => {
   it('every new event starts, runs and ends without errors', () => {
     const sim = new Simulation(11, 60, 12 * 60);
     for (const k of ['meteor', 'rainbow', 'fairies', 'eclipse', 'treasure', 'unicorn'] as const) {
-      expect(sim.trigger(k)).toBe(true);
+      // a naturally scheduled event of the same family may already be running
+      for (let i = 0; i < 60 * 200 && !sim.trigger(k); i++) sim.update(1 / 60);
+      const active = k === 'treasure' ? sim.treasure : k === 'unicorn' ? sim.unicorn : sim.magic;
+      expect(active).not.toBeNull();
       for (let i = 0; i < 60 * 140; i++) sim.update(1 / 60);
     }
     expect(sim.magic).toBeNull();
