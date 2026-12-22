@@ -780,6 +780,47 @@ export function makeTarget(): Sprite {
   return { c, ax: 10, ay: 25 };
 }
 
+export function makeCauldron(): Sprite {
+  const [c, ctx] = mkCanvas(22, 22);
+  rect(ctx, '#3a3a44', 4, 8, 14, 10);
+  rect(ctx, '#55555f', 3, 6, 16, 3);
+  rect(ctx, '#7be0a0', 5, 6, 12, 2);
+  rect(ctx, '#2a2a32', 5, 16, 12, 2);
+  rect(ctx, '#2a2a32', 4, 18, 3, 3);
+  rect(ctx, '#2a2a32', 15, 18, 3, 3);
+  dot(ctx, '#d6ffe6', 8, 5);
+  dot(ctx, '#d6ffe6', 13, 4);
+  rect(ctx, '#7a5230', 2, 19, 18, 2);
+  outline(c);
+  return { c, ax: 11, ay: 20 };
+}
+
+export function makeRing(): Sprite {
+  const [c, ctx] = mkCanvas(34, 20);
+  const caps: [number, number, string][] = [[4, 8, '#d9473a'], [10, 4, '#e8e4d8'], [18, 3, '#d9473a'], [25, 5, '#e8e4d8'], [29, 10, '#d9473a'], [23, 15, '#e8e4d8'], [14, 16, '#d9473a'], [7, 14, '#e8e4d8']];
+  for (const [x, y, col] of caps) {
+    rect(ctx, '#d8d2c0', x + 1, y + 2, 1, 2);
+    rect(ctx, col, x, y, 3, 2);
+    dot(ctx, '#ffffff', x + 1, y);
+  }
+  return { c, ax: 17, ay: 10 };
+}
+
+export function makePicnic(): Sprite {
+  const [c, ctx] = mkCanvas(34, 22);
+  rect(ctx, '#c0392b', 3, 5, 28, 14);
+  for (let x = 3; x < 31; x += 4) for (let y = 5; y < 19; y += 4) {
+    rect(ctx, '#f2eee2', x, y, 2, 2);
+    rect(ctx, '#f2eee2', x + 2, y + 2, 2, 2);
+  }
+  rect(ctx, '#7a5230', 9, 8, 7, 4);
+  rect(ctx, '#e0a23a', 10, 7, 5, 2);
+  rect(ctx, '#f2eee2', 20, 10, 5, 3);
+  rect(ctx, '#d9473a', 22, 9, 2, 2);
+  outline(c);
+  return { c, ax: 17, ay: 20 };
+}
+
 export function makeOre(): Sprite {
   const [c, ctx] = mkCanvas(20, 18);
   rect(ctx, '#6c6860', 2, 6, 16, 10);

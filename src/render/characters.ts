@@ -27,9 +27,12 @@ const TUNICS: Record<ProfId, string[]> = {
   wizard: ['#2f4aa8', '#5a2fa8', '#2f7aa8', '#8a2fa8'],
   dwarf: ['#a8633a', '#6a7a3a', '#8a3a3a', '#5a5a7a'],
   elf: ['#3f9a5a', '#4a8a7a', '#7aa84a', '#3a7a9a'],
+  alchemist: ['#8a5ac8', '#3f9a7a', '#c8893a', '#5a8ac8'],
+  druid: ['#5a8a3a', '#7a6a3a', '#3a7a5a', '#8a7a4a'],
+  halfling: ['#c8a23a', '#8aa83a', '#c8643a', '#7a9ac8'],
 };
 
-const LONG_ROBE: ProfId[] = ['priest', 'elder', 'herbalist', 'wizard'];
+const LONG_ROBE: ProfId[] = ['priest', 'elder', 'herbalist', 'wizard', 'druid'];
 
 function darker(hex: string, k: number): string {
   const n = parseInt(hex.slice(1), 16);
@@ -66,9 +69,9 @@ function lookInfo(a: { prof: ProfId; look: Look; gender: 'm' | 'f'; kind?: strin
     tunic,
     tunicShade: darker(tunic, 0.78),
     pants: PANTS[l.pants],
-    beard: l.beard || a.prof === 'dwarf' || a.prof === 'wizard',
+    beard: (l.beard || a.prof === 'dwarf' || a.prof === 'wizard' || a.prof === 'druid') && a.prof !== 'halfling',
     female: a.gender === 'f',
-    kid: a.prof === 'child' || a.prof === 'dwarf',
+    kid: a.prof === 'child' || a.prof === 'dwarf' || a.prof === 'halfling',
     accent: l.accent,
   };
 }
@@ -147,6 +150,25 @@ function drawHat(ctx: Ctx, L: LookInfo, dir: number, hy: number) {
       rect(ctx, '#b9bec9', 4, y(-1), 8, 1);
       rect(ctx, '#f2eee2', 3, y(-2), 2, 2);
       rect(ctx, '#f2eee2', 11, y(-2), 2, 2);
+      break;
+    case 'alchemist':
+      rect(ctx, '#3a2a1a', 4, y(0), 8, 1);
+      rect(ctx, '#7fd0ff', 4, y(1), 3, 2);
+      rect(ctx, '#7fd0ff', 9, y(1), 3, 2);
+      rect(ctx, '#1d2230', 7, y(1), 2, 1);
+      rect(ctx, '#8a5ac8', 5, y(-1), 6, 1);
+      break;
+    case 'druid':
+      rect(ctx, '#4a8a3a', 4, y(-1), 8, 2);
+      rect(ctx, '#6bbf59', 5, y(-2), 6, 1);
+      dot(ctx, '#e8e4d8', 6, y(-2));
+      dot(ctx, '#d9473a', 9, y(-2));
+      dot(ctx, '#f4d35e', 11, y(-1));
+      break;
+    case 'halfling':
+      rect(ctx, '#7a5230', 5, y(-1), 6, 2);
+      rect(ctx, '#d9bd62', 4, y(0), 8, 1);
+      dot(ctx, '#4c7a3c', 8, y(-2));
       break;
     case 'elf':
       rect(ctx, '#e0bf4a', 5, y(0), 6, 1);

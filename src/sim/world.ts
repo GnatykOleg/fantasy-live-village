@@ -30,7 +30,7 @@ export interface Building {
 }
 
 export type PropKind =
-  | 'dummy' | 'target' | 'ore' | 'circle'
+  | 'dummy' | 'target' | 'ore' | 'circle' | 'cauldron' | 'ring' | 'picnic'
   | 'tree' | 'bush' | 'rock' | 'stump' | 'fence' | 'well' | 'campfire' | 'bench' | 'barrel' | 'crate'
   | 'torch' | 'anvil' | 'woodpile' | 'haystack' | 'scarecrow' | 'boat' | 'sign' | 'stall' | 'cart' | 'dock';
 
@@ -321,6 +321,11 @@ export function generateWorld(seed: number): World {
   addProp('circle', 21, 21, 0, false);
   addProp('ore', 57, 22);
   addProp('ore', 58, 22);
+  // alchemist's cauldron, druid's fairy ring, halfling picnic
+  reserve(38, 27, 47, 35);
+  addProp('cauldron', 43, 29);
+  addProp('ring', 42, 33, 0, false);
+  addProp('picnic', 39, 29, 0, false);
 
   // fair stalls (inactive until a fair)
   const fairStalls: Prop[] = [];
@@ -439,6 +444,9 @@ export function generateWorld(seed: number): World {
   st.elf = [{ x: 11, y: 19, dir: 0 }, { x: 13, y: 19, dir: 0 }, { x: 12, y: 19, dir: 0 }];
   st.wizard = [{ x: 21, y: 21, dir: 0 }, { x: 20, y: 21, dir: 0 }];
   st.dwarf = [{ x: 57, y: 23, dir: 3 }, { x: 58, y: 23, dir: 3 }, { x: 56, y: 22, dir: 2 }];
+  st.alchemist = [{ x: 42, y: 30, dir: 3 }, { x: 44, y: 30, dir: 3 }, { x: 43, y: 30, dir: 3 }];
+  st.druid = [{ x: 42, y: 33, dir: 3 }, { x: 41, y: 33, dir: 0 }, { x: 43, y: 33, dir: 0 }];
+  st.halfling = [{ x: 39, y: 29, dir: 3 }, { x: 38, y: 29, dir: 3 }, { x: 40, y: 29, dir: 3 }];
   st.child = [];
   st.guard = [];
   world.patrol = [
