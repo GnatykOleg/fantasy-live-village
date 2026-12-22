@@ -535,3 +535,51 @@ export function getDragon(): DragonSprites {
   dragonSprites = { fly: [make(0, false), make(1, false), make(2, false), make(1, false)], rest: make(0, true) };
   return dragonSprites;
 }
+
+let chestSprite: HTMLCanvasElement | null = null;
+export function getChest(): HTMLCanvasElement {
+  if (chestSprite) return chestSprite;
+  const [c, ctx] = mkCanvas(18, 16);
+  rect(ctx, '#7a4a22', 2, 6, 14, 8);
+  rect(ctx, '#9a6330', 2, 3, 14, 4);
+  rect(ctx, '#e0b72a', 2, 7, 14, 1);
+  rect(ctx, '#e0b72a', 8, 5, 2, 5);
+  rect(ctx, '#ffe27a', 8, 8, 2, 2);
+  rect(ctx, '#e0b72a', 2, 3, 1, 11);
+  rect(ctx, '#e0b72a', 15, 3, 1, 11);
+  rect(ctx, '#ffe27a', 5, 1, 2, 2);
+  rect(ctx, '#7fd0ff', 10, 0, 2, 2);
+  chestSprite = c;
+  return c;
+}
+
+let unicornSprites: HTMLCanvasElement[] | null = null;
+/** Two-frame white unicorn facing left (frame 0/1 differ by leg positions). */
+export function getUnicorn(): HTMLCanvasElement[] {
+  if (unicornSprites) return unicornSprites;
+  unicornSprites = [0, 1].map((f) => {
+    const [c, ctx] = mkCanvas(30, 26);
+    rect(ctx, '#f4f0ff', 8, 9, 15, 7);
+    rect(ctx, '#e0daf0', 8, 14, 15, 2);
+    rect(ctx, '#f4f0ff', 4, 4, 6, 8);
+    rect(ctx, '#f4f0ff', 2, 8, 6, 5);
+    rect(ctx, '#f9a8d4', 7, 3, 3, 8);
+    rect(ctx, '#a78bfa', 9, 5, 3, 7);
+    rect(ctx, '#7fd0ff', 12, 8, 2, 5);
+    rect(ctx, '#ffe27a', 4, 0, 1, 4);
+    rect(ctx, '#fff4b0', 4, 0, 1, 1);
+    rect(ctx, '#2a2a44', 4, 7, 1, 1);
+    rect(ctx, '#f9a8d4', 22, 9, 3, 3);
+    rect(ctx, '#a78bfa', 24, 11, 3, 6);
+    rect(ctx, '#7fd0ff', 26, 15, 2, 4);
+    const lx = f === 0 ? [9, 12, 19, 21] : [10, 14, 17, 22];
+    const ly = f === 0 ? [0, 2, 0, 2] : [2, 0, 2, 0];
+    lx.forEach((x, i) => {
+      rect(ctx, i % 2 ? '#d9d2ea' : '#f4f0ff', x, 16, 2, 6 - ly[i] + 1);
+      rect(ctx, '#8a7ab0', x, 22 - ly[i] + 1, 2, 1);
+    });
+    outline(c);
+    return c;
+  });
+  return unicornSprites;
+}

@@ -10,7 +10,7 @@ import {
   waterFrames, type Sprite,
 } from './tiles';
 import { makeBuildingSprite, type BuildingSprite } from './buildings';
-import { emojiBitmap, getDragon, getGhost, getPet, getSheet, getWolf } from './characters';
+import { emojiBitmap, getChest, getDragon, getGhost, getUnicorn, getPet, getSheet, getWolf } from './characters';
 
 interface Particle {
   x: number;
@@ -35,7 +35,9 @@ export class Renderer {
   camY = 19 * TS;
   zoom = 3;
   selected: number | null = null;
-  labels = { wolf: 'Wolf', fire: 'Fire', dragon: 'Dragon' };
+  labels = { wolf: 'Wolf', fire: 'Fire', dragon: 'Dragon', treasure: 'Treasure', unicorn: 'Unicorn' };
+  private meteors: { x: number; y: number; vx: number; vy: number; life: number; max: number }[] = [];
+  private wisps = Array.from({ length: 46 }, (_, i) => ({ a: i * 2.4, r: 3 + (i % 9) * 1.1, s: 0.25 + (i % 5) * 0.09, col: ['#ff9ad0', '#9affd5', '#fff29a', '#9ad0ff', '#d0a8ff'][i % 5] }));
   private shots: { x0: number; y0: number; x1: number; y1: number; t: number }[] = [];
   private nextShot = new Map<number, number>();
   private nextSpark = new Map<number, number>();
@@ -280,10 +282,12 @@ export class Renderer {
     const k = 1 - (1 - dark) * (w.kind === 'fog' ? w.fogAmount : Math.min(1, a * 1.3));
     const tint = w.kind === 'storm' || w.kind === 'rain' ? [0.92, 0.97, 1.05] : [1, 1, 1];
     const fog = w.fogAmount * 0.12;
+    const mg = this.sim.magic;
+    const ec = mg && mg.kind === 'eclipse' ? mg.amount : 0;
     return [
-      Math.min(255, c[0] * k * (1 + (tint[0] - 1) * a) + fog * 60),
-      Math.min(255, c[1] * k * (1 + (tint[1] - 1) * a) + fog * 60),
-      Math.min(255, c[2] * k * (1 + (tint[2] - 1) * a) + fog * 60),
+      Math.min(255, (c[0] * k * (1 + (tint[0] - 1) * a) + fog * 60) * (1 - 0.5 * ec) + 18 * ec),
+      Math.min(255, (c[1] * k * (1 + (tint[1] - 1) * a) + fog * 60) * (1 - 0.78 * ec)),
+      Math.min(255, (c[2] * k * (1 + (tint[2] - 1) * a) + fog * 60) * (1 - 0.7 * ec)),
     ];
   }
 
@@ -401,6 +405,7 @@ export class Renderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.drawLighting(ox, oy, z);
     this.drawWeather(dt);
+    this.drawSky(dt);
     this.drawBubbles(agents);
     this.drawMarkers();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -823,6 +828,55 @@ export class Renderer {
       ctx.fillRect(Math.round(x) - 1 + (Math.sin(f.ph * 14) > 0 ? 0 : 2), Math.round(y) - 1, 1, 1);
       ctx.globalAlpha = 1;
     }
+    // fairy swarm
+    const mgc = sim.magic;
+    if (mgc && mgc.kind === 'fairies' && mgc.amount > 0.02) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const w of this.wisps) {
+        w.a += w.s * Math.min(dt, 0.05) * (sim.paused ? 0 : 1);
+        const x = (30 + Math.cos(w.a) * w.r * 1.6) * TS;
+        const y = (21 + Math.sin(w.a * 1.3) * w.r * 0.8 - 1.5 - Math.sin(this.t * 2 + w.r) * 0.4) * TS;
+        const gr = ctx.createRadialGradient(x, y, 0, x, y, 13);
+        gr.addColorStop(0, w.col);
+        gr.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = 0.95 * mgc.amount;
+        ctx.fillStyle = gr;
+        ctx.fillRect(x - 13, y - 13, 26, 26);
+        ctx.globalAlpha = mgc.amount;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2);
+      }
+      ctx.restore();
+    }
+    // treasure chest
+    const tre = sim.treasure;
+    if (tre) {
+      const bob = Math.sin(this.t * 3) * 1.2;
+      ctx.drawImage(getChest(), Math.round(tre.x * TS - 1), Math.round(tre.y * TS - 2 + bob));
+      if (this.sparks.length < 300 && Math.random() < 0.3) {
+        this.sparks.push({ x: tre.x * TS + 8 + (Math.random() - 0.5) * 14, y: tre.y * TS + 2, vx: (Math.random() - 0.5) * 6, vy: -10 - Math.random() * 10, life: 0, max: 0.9, size: 1, col: ['#ffe27a', '#ffffff', '#7fd0ff'][(Math.random() * 3) | 0] });
+      }
+    }
+    // unicorn
+    const uni = sim.unicorn;
+    if (uni) {
+      const spr = getUnicorn()[Math.floor(uni.step) & 1];
+      const px = uni.x * TS;
+      const py = uni.y * TS;
+      ctx.fillStyle = 'rgba(10,20,15,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(px, py + 6, 11, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.save();
+      ctx.translate(Math.round(px), Math.round(py));
+      if (uni.flip) ctx.scale(-1, 1);
+      ctx.drawImage(spr, -15, -22);
+      ctx.restore();
+      if (this.sparks.length < 300 && Math.random() < 0.7) {
+        this.sparks.push({ x: px + (Math.random() - 0.5) * 18 + (uni.flip ? 10 : -10), y: py - 4 + Math.random() * 6, vx: (Math.random() - 0.5) * 8, vy: -4 - Math.random() * 8, life: 0, max: 0.9, size: 1 + ((Math.random() * 2) | 0), col: ['#ff9ad0', '#9affd5', '#fff29a', '#9ad0ff', '#d0a8ff'][(Math.random() * 5) | 0] });
+      }
+    }
     // ghost
     const g = sim.ghost;
     if (g && g.alpha > 0.02) {
@@ -1036,6 +1090,9 @@ export class Renderer {
         const c = sim.world.props.find((q) => q.kind === 'ring');
         if (c) glow(c.x * TS + 8, c.y * TS + 4, 44, [160, 255, 190], 0.6);
       }
+      if (sim.treasure) glow(sim.treasure.x * TS + 8, sim.treasure.y * TS + 4, 34, [255, 220, 110], 0.8 * Math.max(k, 0.5));
+      if (sim.unicorn) glow(sim.unicorn.x * TS, sim.unicorn.y * TS - 8, 40, [255, 190, 240], 0.55 * Math.max(k, 0.4));
+      if (sim.magic && sim.magic.kind === 'fairies') glow(30 * TS, 21 * TS, 90, [190, 160, 255], 0.35 * sim.magic.amount * Math.max(k, 0.4));
       if (sim.dragon) {
         const d = sim.dragon;
         glow(d.x * TS, d.y * TS - d.z * TS * 0.9 - 20, 46, [255, 150, 70], d.breath > 0 ? 0.95 : 0.15);
@@ -1080,6 +1137,58 @@ export class Renderer {
     if (w.flash > 0) {
       main.fillStyle = `rgba(230,240,255,${0.65 * w.flash * w.flash})`;
       main.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    }
+  }
+
+  private drawSky(dt: number) {
+    const sim = this.sim;
+    const mg = sim.magic;
+    if (!mg || mg.amount < 0.02) return;
+    const ctx = this.ctx;
+    const cw = this.canvas.width;
+    const ch = this.canvas.height;
+    const z = this.zoom * this.dpr;
+    const sp = Math.min(dt, 0.05) * (sim.paused ? 0 : 1);
+    if (mg.kind === 'meteor') {
+      if (Math.random() < sp * 9 * mg.amount && this.meteors.length < 20) {
+        const x = Math.random() * cw * 1.2;
+        this.meteors.push({ x, y: -20, vx: -(500 + Math.random() * 500) * this.dpr, vy: (380 + Math.random() * 300) * this.dpr, life: 0, max: 0.8 + Math.random() * 0.6 });
+      }
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = this.meteors.length - 1; i >= 0; i--) {
+        const m = this.meteors[i];
+        m.life += sp;
+        m.x += m.vx * sp;
+        m.y += m.vy * sp;
+        if (m.life > m.max) { this.meteors.splice(i, 1); continue; }
+        const g = ctx.createLinearGradient(m.x, m.y, m.x - m.vx * 0.3, m.y - m.vy * 0.3);
+        g.addColorStop(0, 'rgba(255,250,220,0.95)');
+        g.addColorStop(1, 'rgba(255,170,90,0)');
+        ctx.strokeStyle = g;
+        ctx.lineWidth = 3.5 * this.dpr;
+        ctx.beginPath();
+        ctx.moveTo(m.x, m.y);
+        ctx.lineTo(m.x - m.vx * 0.3, m.y - m.vy * 0.3);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (mg.kind === 'rainbow') {
+      const cx = (30 * TS - this.camX) * z;
+      const cy = (38 * TS - this.camY) * z;
+      const cols = ['#ff4a4a', '#ff9a3a', '#ffe23a', '#5ad45a', '#4ab0ff', '#5a5aff', '#b05aff'];
+      const bw = 0.9 * TS * z;
+      ctx.save();
+      ctx.globalAlpha = 0.27 * mg.amount;
+      ctx.lineWidth = bw + 1;
+      cols.forEach((c, i) => {
+        ctx.strokeStyle = c;
+        ctx.beginPath();
+        ctx.arc(cx, cy, (24 * TS - i * 0.9 * TS) * z, Math.PI * 1.07, Math.PI * 1.93);
+        ctx.stroke();
+      });
+      ctx.restore();
     }
   }
 
@@ -1214,6 +1323,14 @@ export class Renderer {
     if (sim.dragon) {
       const [sx, sy] = toScreen(sim.dragon.x, sim.dragon.y - sim.dragon.z * 0.9 - 1);
       this.marker(sx, sy, '🐉', '#3fbf6a', this.labels.dragon);
+    }
+    if (sim.treasure) {
+      const [sx, sy] = toScreen(sim.treasure.x + 0.5, sim.treasure.y - 0.5);
+      this.marker(sx, sy, '💎', '#4ab0ff', this.labels.treasure);
+    }
+    if (sim.unicorn) {
+      const [sx, sy] = toScreen(sim.unicorn.x, sim.unicorn.y - 1.5);
+      this.marker(sx, sy, '🦄', '#d98ae8', this.labels.unicorn);
     }
     if (sim.ev.fire) {
       const b = sim.world.buildings[sim.ev.fire.building];

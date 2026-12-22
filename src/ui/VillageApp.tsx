@@ -10,7 +10,7 @@ import type { Building } from '../sim/world';
 import { AudioEngine } from '../audio/engine';
 
 const SAVE_KEY = 'live-village-v1';
-const EVENTS: EventKind[] = ['fair', 'storm', 'rain', 'fog', 'clear', 'fire', 'trader', 'festival', 'wolf', 'dragon'];
+const EVENTS: EventKind[] = ['fair', 'storm', 'rain', 'fog', 'clear', 'fire', 'trader', 'festival', 'wolf', 'dragon', 'meteor', 'rainbow', 'fairies', 'eclipse', 'treasure', 'unicorn'];
 const TIMES: [string, number][] = [['morning', 6.5], ['day', 12], ['evening', 18.5], ['night', 23]];
 const ITEM_EMOJI: Record<string, string> = { wood: '🪵', wheat: '🌾', fish: '🐟', meat: '🍖', herb: '🌿', bread: '🍞', tools: '🔧', ore: '⛏️' };
 
@@ -210,7 +210,7 @@ export default function VillageApp() {
       const s = simRef.current!;
       const sel = rend.selected !== null ? s.getAgent(rend.selected) : undefined;
       const ev = s.ev;
-      const banners = [ev.fire ? 'fire' : '', ev.wolf ? 'wolf' : '', s.dragon ? 'dragon' : '', ev.fair ? 'fair' : '', ev.festival ? 'festival' : '', ev.trader ? 'trader' : ''].filter(Boolean);
+      const banners = [ev.fire ? 'fire' : '', ev.wolf ? 'wolf' : '', s.dragon ? 'dragon' : '', s.magic ? s.magic.kind : '', s.treasure ? 'treasure' : '', s.unicorn ? 'unicorn' : '', ev.fair ? 'fair' : '', ev.festival ? 'festival' : '', ev.trader ? 'trader' : ''].filter(Boolean);
       setHud({
         hour: s.hour, day: s.day, weather: s.weather.kind, pop: s.population, speed: s.speed, paused: s.paused,
         log: s.log.slice(-9), banners, card: sel ? cardOf(s, sel) : null, summon: summonRef.current,
@@ -247,6 +247,9 @@ export default function VillageApp() {
     const r = rendRef.current!;
     const wolf = s.agents.find((a) => a.kind === 'wolf');
     if (s.dragon) r.centerOn(s.dragon.x, s.dragon.y);
+    else if (s.treasure) r.centerOn(s.treasure.x, s.treasure.y);
+    else if (s.unicorn) r.centerOn(s.unicorn.x, s.unicorn.y);
+    else if (s.magic) r.centerOn(30, 21);
     else if (s.ev.fire) { const b = s.world.buildings[s.ev.fire.building]; r.centerOn(b.x + b.w / 2, b.y + b.h / 2); }
     else if (wolf) r.centerOn(wolf.x, wolf.y);
     else if (s.ev.trader) { const t = s.agents.find((a) => a.kind === 'trader'); if (t) r.centerOn(t.x, t.y); }
@@ -308,7 +311,7 @@ export default function VillageApp() {
     document.documentElement.lang = lang;
     document.title = tr(lang, 'title');
     const r = rendRef.current;
-    if (r) r.labels = { wolf: tr(lang, 'marker.wolf'), fire: tr(lang, 'marker.fire'), dragon: tr(lang, 'marker.dragon') };
+    if (r) r.labels = { wolf: tr(lang, 'marker.wolf'), fire: tr(lang, 'marker.fire'), dragon: tr(lang, 'marker.dragon'), treasure: tr(lang, 'marker.treasure'), unicorn: tr(lang, 'marker.unicorn') };
   }, [lang, hud !== null]);
   const ic = (x: string) => x.split(' ')[0];
   const toggleEv = () => setEvOpen((o) => !o);

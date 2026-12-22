@@ -73,3 +73,22 @@ describe('new fantasy cast', () => {
     }
   });
 });
+
+describe('fantasy events', () => {
+  it('every new event starts, runs and ends without errors', () => {
+    const sim = new Simulation(11, 60, 12 * 60);
+    for (const k of ['meteor', 'rainbow', 'fairies', 'eclipse', 'treasure', 'unicorn'] as const) {
+      expect(sim.trigger(k)).toBe(true);
+      for (let i = 0; i < 60 * 140; i++) sim.update(1 / 60);
+    }
+    expect(sim.magic).toBeNull();
+    expect(sim.unicorn).toBeNull();
+  });
+  it('someone can claim the treasure', () => {
+    const sim = new Simulation(5, 60, 12 * 60);
+    sim.trigger('treasure');
+    for (let i = 0; i < 60 * 150 && sim.treasure; i++) sim.update(1 / 60);
+    expect(sim.treasure).toBeNull();
+    expect(sim.log.some((l) => l.key === 'log.treasureFound' || l.key === 'log.treasureLost')).toBe(true);
+  });
+});

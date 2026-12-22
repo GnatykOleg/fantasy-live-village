@@ -3,7 +3,23 @@ import type { Agent, Task } from './agent';
 import { inRange } from './ai';
 import { setPropBlocked, idx } from './world';
 
-export type EventKind = 'fair' | 'storm' | 'fire' | 'trader' | 'festival' | 'wolf' | 'rain' | 'fog' | 'clear' | 'dragon';
+export type EventKind = 'fair' | 'storm' | 'fire' | 'trader' | 'festival' | 'wolf' | 'rain' | 'fog' | 'clear' | 'dragon'
+  | 'meteor' | 'rainbow' | 'fairies' | 'eclipse' | 'treasure' | 'unicorn';
+
+export interface MagicEvent {
+  kind: 'meteor' | 'rainbow' | 'fairies' | 'eclipse';
+  until: number;
+  /** smooth 0..1 intensity for the renderer */
+  amount: number;
+}
+
+export interface Treasure { x: number; y: number; t: number }
+
+export interface Unicorn {
+  x: number; y: number; tx: number; ty: number;
+  state: 'arrive' | 'rest' | 'leave';
+  t: number; flip: boolean; step: number;
+}
 
 export interface Weather {
   kind: 'clear' | 'rain' | 'storm' | 'fog';
@@ -58,6 +74,12 @@ export function planDay(sim: Simulation) {
   add('fire', r.range(12, 22), 0.08);
   add('wolf', r.range(22, 27), 0.22);
   add('dragon', r.range(10, 17), day === 0 ? 0.0 : 0.09);
+  add('meteor', r.range(21, 23), day === 0 ? 0.0 : 0.14);
+  add('rainbow', r.range(9, 15), day === 0 ? 0.0 : 0.12);
+  add('fairies', r.range(19, 21), day === 0 ? 0.0 : 0.1);
+  add('eclipse', r.range(22, 24), day === 0 ? 0.0 : 0.06);
+  add('treasure', r.range(9, 16), day === 0 ? 0.0 : 0.16);
+  add('unicorn', r.range(9, 15), day === 0 ? 0.0 : 0.1);
 }
 
 export function startEvent(sim: Simulation, kind: EventKind): boolean {
@@ -141,6 +163,35 @@ export function startEvent(sim: Simulation, kind: EventKind): boolean {
       sim.dragon = { x: -6, y: 6, z: 5, vx: 0, vy: 0, state: 'arrive', t: 0, breath: 0, flip: false, loops: 0, angle: 0, wing: 0 };
       sim.addLog('🐉', 'log.dragon');
       sim.emit('roar', 10, 10);
+      return true;
+    }
+    case 'meteor':
+    case 'rainbow':
+    case 'fairies':
+    case 'eclipse': {
+      if (sim.magic) return false;
+      const len = { meteor: 100, rainbow: 120, fairies: 170, eclipse: 140 }[kind];
+      sim.magic = { kind, until: m + len, amount: 0 };
+      const icon = { meteor: '☄️', rainbow: '🌈', fairies: '🧚', eclipse: '🌑' }[kind];
+      sim.addLog(icon, `log.${kind}`);
+      sim.emit(kind === 'eclipse' ? 'ghost' : 'spell', 30, 20);
+      return true;
+    }
+    case 'treasure': {
+      if (sim.treasure) return false;
+      const w0 = sim.world;
+      const cands = [[36, 12], [8, 31], [50, 15], [22, 33], [12, 12], [57, 28], [4, 22], [44, 10]].filter(([x, y]) => !w0.blocked[idx(x, y)] && w0.propAt[idx(x, y)] < 0);
+      const [x, y] = cands.length ? sim.rng.pick(cands) : [30, 14];
+      sim.treasure = { x, y, t: 0 };
+      sim.addLog('💎', 'log.treasure');
+      sim.emit('fanfare', x, y);
+      return true;
+    }
+    case 'unicorn': {
+      if (sim.unicorn) return false;
+      sim.unicorn = { x: -3, y: 21, tx: 30, ty: 24, state: 'arrive', t: 0, flip: true, step: 0 };
+      sim.addLog('🦄', 'log.unicorn');
+      sim.emit('spell', 8, 21);
       return true;
     }
     case 'clear': {
@@ -290,6 +341,34 @@ export function villagerOverride(sim: Simulation, a: Agent): Task | null {
   const r = sim.rng;
   const ev = sim.ev;
   const adult = a.prof !== 'child';
+  if (sim.treasure && a.inside < 0 && a.task?.kind !== 'treasure' && a.task?.kind !== 'shelter' && r.chance(0.35)) {
+    const t = sim.treasure;
+    return task('treasure', 'task.treasure', '💎', [
+      { k: 'go', x: t.x, y: t.y, run: true },
+      { k: 'do', dur: 3, anim: 'idle', emoji: '💎', fx: 'loot' },
+    ]);
+  }
+  if (sim.unicorn && a.inside < 0 && a.task?.kind !== 'gawk' && r.chance(0.4)) {
+    const u = sim.unicorn;
+    return task('gawk', 'task.unicornLook', '🦄', [
+      { k: 'go', x: Math.max(1, Math.min(62, Math.round(u.x + (a.id % 5) - 2))), y: Math.max(1, Math.min(38, Math.round(u.y + 2 + (a.id % 3)))), spread: true },
+      { k: 'do', dur: 60, anim: 'idle', emoji: r.pick(['🦄', '😍', '✨']), until: 'unicornGone' },
+    ]);
+  }
+  const mg = sim.magic;
+  if (mg && a.inside < 0 && a.task?.kind !== 'gawk' && a.task?.kind !== 'shelter' && r.chance(0.4)) {
+    const pts = mg.kind === 'meteor' ? [{ x: 26, y: 19 }, { x: 34, y: 20 }, { x: 30, y: 27 }, { x: 22, y: 22 }]
+      : mg.kind === 'rainbow' ? [{ x: 28, y: 22 }, { x: 32, y: 21 }, { x: 24, y: 20 }, { x: 36, y: 22 }]
+      : mg.kind === 'fairies' ? [{ x: 29, y: 22 }, { x: 32, y: 22 }, { x: 30, y: 24 }, { x: 28, y: 20 }]
+      : [{ x: 11, y: 18 }, { x: 12, y: 18 }, { x: 13, y: 18 }, { x: 10, y: 18 }];
+    const p = r.pick(pts);
+    const key = { meteor: 'task.meteor', rainbow: 'task.rainbow', fairies: 'task.fairies', eclipse: 'task.eclipse' }[mg.kind];
+    const emo = { meteor: '🌠', rainbow: '🌈', fairies: '🧚', eclipse: '🙏' }[mg.kind];
+    return task('gawk', key, emo, [
+      { k: 'go', x: p.x, y: p.y, spread: true },
+      { k: 'do', dur: 50, anim: mg.kind === 'fairies' ? 'dance' : mg.kind === 'eclipse' ? 'pray' : 'sit', emoji: emo, until: 'magicGone' },
+    ]);
+  }
   if (sim.dragon && a.task?.kind !== 'gawk' && a.inside < 0 && r.chance(0.5)) {
     const d = sim.dragon;
     const landed = d.state === 'rest';
@@ -353,6 +432,10 @@ export function untilMet(sim: Simulation, a: Agent, cond: string): boolean {
       return !sim.ev.fire;
     case 'wolfGone':
       return !sim.ev.wolf;
+    case 'magicGone':
+      return !sim.magic;
+    case 'unicornGone':
+      return !sim.unicorn || sim.unicorn.state === 'leave';
     case 'dragonGone':
       return !sim.dragon || sim.dragon.state === 'leave';
     case 'clear':
@@ -410,6 +493,7 @@ function fly(d: Dragon, tx: number, ty: number, speed: number, dt: number): numb
 
 /** Dragon flight, ghost drifting and pet wandering (called every sim step). */
 export function tickCreatures(sim: Simulation, dt: number) {
+  tickMagic(sim, dt);
   const d = sim.dragon;
   if (d) {
     d.t += dt;
@@ -525,5 +609,64 @@ export function decidePet(sim: Simulation, a: Agent) {
     }
   } else {
     a.task = t('pet', [{ k: 'go', x: 28 + r.int(12), y: 29 + r.int(7), spread: true }, { k: 'do', dur: 8 + r.int(12), anim: 'idle' }]);
+  }
+}
+
+/** Sky spectacles, the treasure chest and the unicorn. */
+function tickMagic(sim: Simulation, dt: number) {
+  const mg = sim.magic;
+  if (mg) {
+    const ending = sim.minutes >= mg.until;
+    mg.amount += ((ending ? 0 : 1) - mg.amount) * Math.min(1, dt * 0.8);
+    if (ending && mg.amount < 0.02) {
+      sim.addLog('✨', `log.${mg.kind}End`);
+      sim.magic = null;
+    } else {
+      const k = mg.kind === 'eclipse' ? -0.2 : mg.kind === 'fairies' ? 0.6 : 0.35;
+      for (const a of sim.agents) {
+        if (a.kind !== 'villager' || a.inside >= 0) continue;
+        const pray = mg.kind === 'eclipse' && a.anim === 'pray';
+        a.needs.mood = Math.max(0, Math.min(100, a.needs.mood + dt * (pray ? 0.4 : k)));
+      }
+      if (mg.kind === 'meteor' && Math.random() < dt * 0.15) sim.emit('spell', 20 + Math.random() * 20, 8);
+      if (mg.kind === 'eclipse' && !sim.ghost && Math.random() < dt * 0.05) {
+        sim.ghost = { x: 11, y: 14, tx: 14, ty: 18, alpha: 0, life: 0, fleeing: false };
+        sim.addLog('👻', 'log.ghost');
+        sim.emit('ghost', 11, 14);
+      }
+    }
+  }
+  const t = sim.treasure;
+  if (t) {
+    t.t += dt;
+    if (t.t > 240) {
+      sim.treasure = null;
+      sim.addLog('💨', 'log.treasureLost');
+    }
+  }
+  const u = sim.unicorn;
+  if (u) {
+    u.t += dt;
+    const dx = u.tx - u.x;
+    const dy = u.ty - u.y;
+    const dist = Math.hypot(dx, dy);
+    const spd = u.state === 'rest' ? 0.9 : 3.2;
+    if (Math.abs(dx) > 0.1) u.flip = dx < 0;
+    if (dist > 0.3) {
+      u.x += (dx / dist) * spd * dt;
+      u.y += (dy / dist) * spd * dt;
+      u.step += dt * (u.state === 'rest' ? 4 : 9);
+    } else if (u.state === 'rest') {
+      u.tx = 24 + Math.random() * 12;
+      u.ty = 21 + Math.random() * 5;
+    }
+    if (u.state === 'arrive' && dist < 0.6) { u.state = 'rest'; u.t = 0; sim.addLog('🦄', 'log.unicornRest'); }
+    if (u.state === 'rest') {
+      for (const a of sim.agents) {
+        if (a.kind === 'villager' && a.inside < 0 && Math.hypot(a.x - u.x, a.y - u.y) < 5) a.needs.mood = Math.min(100, a.needs.mood + dt * 1.2);
+      }
+      if (u.t > 80) { u.state = 'leave'; u.tx = 70; u.ty = 20; u.t = 0; sim.addLog('🦄', 'log.unicornLeft'); }
+    }
+    if (u.state === 'leave' && u.x > 66) sim.unicorn = null;
   }
 }
