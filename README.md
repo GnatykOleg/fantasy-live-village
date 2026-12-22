@@ -11,6 +11,7 @@ npm test                        # vitest: A*, daily routine, determinism
 
 URL params: `?seed=123&pop=60&hour=19.5&lang=en` (seed, population, start hour, language).
 Controls: drag or WASD — camera, wheel — zoom, `Space` — pause, `1/2/3` — speed, `M` — sound, `Esc` — deselect.
+Seasons (spring, summer, autumn, winter) change the colours and add falling petals, leaves or snow; `?season=winter` selects one. The 👥 button opens a searchable villager list, hovering a villager shows a tooltip, `H` hides all panels, and on phones the top bar collapses behind ⚙.
 Interaction: click a villager for a card (call, feed, cheer up, give coins, rest), right-click the map to send the selected villager; click a building to see who is inside and who lives there; click the campfire to stoke it; the left panel triggers events, weather and time of day; click an event banner to jump to it; the log panel can be collapsed.
 
 Cast: farmers, smiths, bakers, innkeepers, lumberjacks, fishers, merchants, guards, priests, bards, hunters, herbalists, plus a knight (sword practice), a wizard (magic circle), a dwarf miner, an elf archer, an alchemist (bubbling cauldron, occasional explosions), a druid (fairy ring) and a halfling (picnics), pets and children. Rare visitors and events: a dragon (circles, lands, rests), a ghost near the chapel, a unicorn, a meteor shower, a rainbow, a fairy swarm, an eclipse and a hidden treasure chest that villagers race to find.

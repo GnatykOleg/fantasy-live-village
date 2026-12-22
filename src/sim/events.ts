@@ -138,7 +138,14 @@ export function startEvent(sim: Simulation, kind: EventKind): boolean {
       ev.wolf = { agentId: a.id, until: m + 300 };
       sim.addLog('🐺', 'log.wolf');
       sim.emit('howl', a.x, a.y);
-      for (const g of sim.agents) if (g.prof === 'guard') { g.task = null; g.path = null; }
+      for (const g of sim.agents) {
+        if (g.kind !== 'villager' || g.inside >= 0) continue;
+        g.task = null;
+        g.path = null;
+        g.talk = null;
+        g.bubble = '😱';
+        g.bubbleT = 3;
+      }
       return true;
     }
     case 'storm': {
@@ -328,6 +335,9 @@ export function decideVisitor(sim: Simulation, a: Agent) {
         { k: 'do', dur: 20, anim: 'idle', emoji: '🐺' },
         { k: 'go', x: 4, y: 23 },
         { k: 'do', dur: 25, anim: 'idle', emoji: '🐺' },
+        { k: 'go', x: 15, y: 22 },
+        { k: 'do', dur: 25, anim: 'idle', emoji: '🐺' },
+        { k: 'go', x: 5, y: 19 },
         { k: 'go', x: 4, y: 16 },
         { k: 'do', dur: 120, anim: 'idle', emoji: '🐺' },
       ]);
@@ -341,6 +351,40 @@ export function villagerOverride(sim: Simulation, a: Agent): Task | null {
   const r = sim.rng;
   const ev = sim.ev;
   const adult = a.prof !== 'child';
+  if (ev.fire) {
+    const b = world.buildings[ev.fire.building];
+    if (!adult) {
+      const s = r.pick(world.benchSpots);
+      return task('flee', 'task.fireWatch', '😨', [
+        { k: 'go', x: s.x, y: s.y, spread: true },
+        { k: 'do', dur: 600, anim: 'idle', emoji: '😨', until: 'fireOut' },
+      ]);
+    }
+    const tx = b.doorX + r.int(5) - 2;
+    return task('fire', 'task.fire', '🪣', [
+      { k: 'go', x: world.wellFront.x + r.int(3) - 1, y: world.wellFront.y, run: true, spread: true },
+      { k: 'do', dur: 3, anim: 'work', emoji: '🪣', fx: 'fetch' },
+      { k: 'go', x: tx, y: b.doorY + 1, run: true, spread: true },
+      { k: 'do', dur: 4, anim: 'work', emoji: '💦', fx: 'extinguish' },
+    ]);
+  }
+  if (ev.wolf) {
+    const wolf = sim.agents.find((x) => x.id === ev.wolf!.agentId);
+    if ((a.prof === 'guard' || a.prof === 'knight' || a.prof === 'elf' || a.prof === 'hunter') && wolf) {
+      return task('defend', 'task.defend', '⚔️', [
+        { k: 'go', x: Math.floor(wolf.x) + 2, y: Math.floor(wolf.y), run: true, spread: true },
+        { k: 'do', dur: 6, anim: 'guard', emoji: '⚔️', fx: 'scare' },
+      ]);
+    }
+    if (a.prof !== 'guard' && a.prof !== 'knight' && a.prof !== 'elf' && a.prof !== 'hunter') {
+      if (a.inside === a.home && a.task?.kind === 'hide') return null;
+      return task('hide', 'task.hide', '😨', [
+        { k: 'go', x: world.buildings[a.home].doorX, y: world.buildings[a.home].doorY, enter: a.home, run: true },
+        { k: 'do', dur: 900, anim: 'idle', emoji: '😨', until: 'wolfGone' },
+        { k: 'exit' },
+      ]);
+    }
+  }
   if (sim.treasure && a.inside < 0 && a.task?.kind !== 'treasure' && a.task?.kind !== 'shelter' && r.chance(0.35)) {
     const t = sim.treasure;
     return task('treasure', 'task.treasure', '💎', [
@@ -378,40 +422,6 @@ export function villagerOverride(sim: Simulation, a: Agent): Task | null {
       { k: 'go', x: tx, y: ty, run: !adult, spread: true },
       { k: 'do', dur: 60, anim: 'idle', emoji: landed ? '😍' : '😮', until: 'dragonGone' },
     ]);
-  }
-  if (ev.fire) {
-    const b = world.buildings[ev.fire.building];
-    if (!adult) {
-      const s = r.pick(world.benchSpots);
-      return task('flee', 'task.fireWatch', '😨', [
-        { k: 'go', x: s.x, y: s.y, spread: true },
-        { k: 'do', dur: 600, anim: 'idle', emoji: '😨', until: 'fireOut' },
-      ]);
-    }
-    const tx = b.doorX + r.int(5) - 2;
-    return task('fire', 'task.fire', '🪣', [
-      { k: 'go', x: world.wellFront.x + r.int(3) - 1, y: world.wellFront.y, run: true, spread: true },
-      { k: 'do', dur: 3, anim: 'work', emoji: '🪣', fx: 'fetch' },
-      { k: 'go', x: tx, y: b.doorY + 1, run: true, spread: true },
-      { k: 'do', dur: 4, anim: 'work', emoji: '💦', fx: 'extinguish' },
-    ]);
-  }
-  if (ev.wolf) {
-    const wolf = sim.agents.find((x) => x.id === ev.wolf!.agentId);
-    if (a.prof === 'guard' && wolf) {
-      return task('defend', 'task.defend', '⚔️', [
-        { k: 'go', x: Math.floor(wolf.x) + 2, y: Math.floor(wolf.y), run: true, spread: true },
-        { k: 'do', dur: 6, anim: 'guard', emoji: '⚔️', fx: 'scare' },
-      ]);
-    }
-    if (a.prof !== 'guard') {
-      if (a.inside === a.home && a.task?.kind === 'hide') return null;
-      return task('hide', 'task.hide', '😨', [
-        { k: 'go', x: world.buildings[a.home].doorX, y: world.buildings[a.home].doorY, enter: a.home, run: true },
-        { k: 'do', dur: 900, anim: 'idle', emoji: '😨', until: 'wolfGone' },
-        { k: 'exit' },
-      ]);
-    }
   }
   if (sim.weather.kind === 'storm' && sim.weather.amount > 0.25) {
     const home = world.buildings[a.home];
@@ -494,6 +504,18 @@ function fly(d: Dragon, tx: number, ty: number, speed: number, dt: number): numb
 /** Dragon flight, ghost drifting and pet wandering (called every sim step). */
 export function tickCreatures(sim: Simulation, dt: number) {
   tickMagic(sim, dt);
+  if (sim.ev.wolf && Math.random() < dt * 2) {
+    const wolf = sim.agents.find((x) => x.id === sim.ev.wolf!.agentId);
+    if (wolf) {
+      for (const a of sim.agents) {
+        if (a.kind === 'villager' && a.inside < 0 && !a.bubble && Math.hypot(a.x - wolf.x, a.y - wolf.y) < 10) {
+          a.bubble = '😨';
+          a.bubbleT = 2;
+          break;
+        }
+      }
+    }
+  }
   const d = sim.dragon;
   if (d) {
     d.t += dt;

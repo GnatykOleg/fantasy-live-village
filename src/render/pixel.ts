@@ -76,3 +76,50 @@ export const PAL = {
   soil: ['#6b4526', '#563820', '#7f5530'],
   outline: '#2a1d1a',
 };
+
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
+
+/** Recolor green pixels of a canvas for a season (returns the same canvas). */
+export function seasonize(canvas: HTMLCanvasElement, season: Season, ground = false): HTMLCanvasElement {
+  if (season === 'summer') return canvas;
+  const ctx = canvas.getContext('2d')!;
+  const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const d = img.data;
+  const w = canvas.width;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    if (d[i + 3] === 0 || !(g > r + 6 && g > b + 14)) continue;
+    const px = (i / 4) % w;
+    const py = Math.floor(i / 4 / w);
+    const n = ((px * 73856093) ^ (py * 19349663)) >>> 0;
+    const rnd = (n % 1000) / 1000;
+    if (season === 'autumn') {
+      const t = rnd < 0.33 ? 0 : rnd < 0.66 ? 1 : 2;
+      const base: [number, number, number][] = ground ? [[176, 146, 64], [158, 112, 52], [190, 166, 78]] : [[214, 120, 36], [186, 64, 36], [226, 170, 52]];
+      const k = g / 150;
+      d[i] = Math.min(255, base[t][0] * k);
+      d[i + 1] = Math.min(255, base[t][1] * k);
+      d[i + 2] = Math.min(255, base[t][2] * k);
+    } else if (season === 'winter') {
+      const k = Math.min(1, g / 170);
+      const snow = ground || rnd < 0.55;
+      if (snow) {
+        d[i] = 215 + 30 * k;
+        d[i + 1] = 226 + 24 * k;
+        d[i + 2] = 240 + 14 * k;
+      } else {
+        d[i] = r * 0.55 + 60;
+        d[i + 1] = g * 0.8 + 20;
+        d[i + 2] = b * 0.75 + 50;
+      }
+    } else if (season === 'spring') {
+      if (rnd < (ground ? 0.04 : 0.22)) {
+        d[i] = 255; d[i + 1] = 176 + rnd * 200; d[i + 2] = 205;
+      } else {
+        d[i] = Math.min(255, r + 12); d[i + 1] = Math.min(255, g + 14); d[i + 2] = Math.min(255, b + 8);
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
