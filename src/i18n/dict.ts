@@ -38,6 +38,7 @@ const uk: Record<string, string> = {
   'log.treasure': 'Хтось помітив скриню зі скарбом! Хто перший?', 'log.treasureFound': '{who} знайшов скарб: 25 монет!', 'log.treasureFound_f': '{who} знайшла скарб: 25 монет!',
   'log.treasureLost': 'Скриня зі скарбом розчинилася в повітрі.',
   'log.unicorn': 'До села забрів чарівний єдиноріг!', 'log.unicornRest': 'Єдиноріг гуляє площею — усім стає радісно.', 'log.unicornLeft': 'Єдиноріг помчав у далечінь, залишивши блискітки.',
+  'ui.people': 'Мешканці', 'ui.search': 'Пошук…', 'season.spring': 'Весна', 'season.summer': 'Літо', 'season.autumn': 'Осінь', 'season.winter': 'Зима',
   // buildings
   'b.tavern': 'Таверна «П’яний гусак»', 'b.smithy': 'Кузня', 'b.bakery': 'Пекарня', 'b.chapel': 'Каплиця', 'b.market': 'Ринок',
   'b.barn': 'Комора', 'b.mill': 'Млин', 'b.lumber': 'Хатина лісоруба', 'b.house': 'Будинок родини {fam}',
@@ -129,6 +130,7 @@ const en: Record<string, string> = {
   'log.treasure': 'Someone spotted a treasure chest! Who gets there first?', 'log.treasureFound': '{who} found the treasure: 25 coins!',
   'log.treasureLost': 'The treasure chest vanished into thin air.',
   'log.unicorn': 'A magical unicorn wandered into the village!', 'log.unicornRest': 'The unicorn strolls the square — everyone feels joyful.', 'log.unicornLeft': 'The unicorn galloped away, leaving glitter behind.',
+  'ui.people': 'Villagers', 'ui.search': 'Search…', 'season.spring': 'Spring', 'season.summer': 'Summer', 'season.autumn': 'Autumn', 'season.winter': 'Winter',
   'b.tavern': 'The Drunken Goose Tavern', 'b.smithy': 'Smithy', 'b.bakery': 'Bakery', 'b.chapel': 'Chapel', 'b.market': 'Market',
   'b.barn': 'Barn', 'b.mill': 'Windmill', 'b.lumber': 'Lumberjack’s Cabin', 'b.house': 'The {fam} family house',
   'k.house': 'Residence', 'k.tavern': 'Tavern', 'k.smithy': 'Smithy', 'k.bakery': 'Bakery', 'k.chapel': 'Chapel',

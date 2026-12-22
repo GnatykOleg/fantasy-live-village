@@ -3,7 +3,7 @@ import type { Agent } from '../sim/agent';
 import { H, T, W, idx, type Building, type Prop } from '../sim/world';
 import { hash2 } from '../sim/rng';
 import { PROFESSIONS } from '../sim/professions';
-import { PAL, mkCanvas } from './pixel';
+import { PAL, mkCanvas, seasonize, type Season } from './pixel';
 import {
   TS, bakeGround, makeAnvil, makeBarrel, makeBench, makeBoat, makeBush, makeCart, makeCrate, makeDock, makeFence,
   makeHaystack, makeRock, makeDummy, makeTarget, makeOre, makeCauldron, makeRing, makePicnic, makeScarecrow, makeSign, makeStall, makeTool, makeTorch, makeTree, makeWell, makeWoodpile,
@@ -67,7 +67,8 @@ export class Renderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false })!;
     this.sim = sim;
-    this.ground = bakeGround(sim.world);
+    this.baseGround = bakeGround(sim.world);
+    this.ground = this.baseGround;
     this.water = waterFrames();
     [this.light, this.lctx] = mkCanvas(2, 2);
     this.mini = this.bakeMini();
@@ -81,9 +82,29 @@ export class Renderer {
     for (let i = 0; i < 14; i++) this.fogBlobs.push({ x: Math.random() * W * TS, y: Math.random() * H * TS, r: 120 + Math.random() * 160, s: 4 + Math.random() * 8 });
   }
 
+  season: Season = 'summer';
+  private baseGround!: HTMLCanvasElement;
+  private seasonBits: { x: number; y: number; vx: number; vy: number; ph: number; s: number }[] = [];
+
+  setSeason(s: Season) {
+    if (s === this.season) return;
+    this.season = s;
+    this.sprites.clear();
+    this.applySeasonGround();
+    this.mini = this.bakeMini();
+  }
+
+  private applySeasonGround() {
+    if (this.season === 'summer') { this.ground = this.baseGround; return; }
+    const [c, cx] = mkCanvas(this.baseGround.width, this.baseGround.height);
+    cx.drawImage(this.baseGround, 0, 0);
+    this.ground = seasonize(c, this.season, true);
+  }
+
   setSim(sim: Simulation) {
     this.sim = sim;
-    this.ground = bakeGround(sim.world);
+    this.baseGround = bakeGround(sim.world);
+    this.applySeasonGround();
     this.mini = this.bakeMini();
     this.bsprites.clear();
     this.buildStatics();
@@ -126,6 +147,11 @@ export class Renderer {
       case 'ring': s = makeRing(); break;
       case 'picnic': s = makePicnic(); break;
       default: return null;
+    }
+    if (this.season !== 'summer' && (p.kind === 'tree' || p.kind === 'bush')) {
+      const [c2, x2] = mkCanvas(s.c.width, s.c.height);
+      x2.drawImage(s.c, 0, 0);
+      s = { ...s, c: seasonize(c2, this.season) };
     }
     this.sprites.set(key, s);
     return s;
@@ -405,6 +431,7 @@ export class Renderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.drawLighting(ox, oy, z);
     this.drawWeather(dt);
+    this.drawSeason(dt);
     this.drawSky(dt);
     this.drawBubbles(agents);
     this.drawMarkers();
@@ -979,6 +1006,25 @@ export class Renderer {
         ctx.fillRect(Math.round(fx) - 1, Math.round(fy) - 1, 3, 3);
       }
     }
+    // butterflies by day (spring and summer)
+    if (night < 0.2 && (this.season === 'spring' || this.season === 'summer') && sim.weather.kind === 'clear') {
+      const cols = ['#ffd24a', '#ff9ad0', '#9ad0ff', '#ffffff'];
+      for (let i = 0; i < this.flies.length; i += 3) {
+        const f = this.flies[i];
+        const t2 = this.t * (1.1 + f.sp) + f.ph;
+        const fx = f.x + Math.sin(t2 * 0.7) * 26 + Math.sin(t2 * 2.1) * 3;
+        const fy = f.y + Math.cos(t2 * 0.5) * 18 - 4 + Math.sin(t2 * 3) * 2;
+        const tx = Math.floor(fx / TS);
+        const ty = Math.floor(fy / TS);
+        if (tx < 0 || ty < 0 || tx >= W || ty >= H || sim.world.tiles[idx(tx, ty)] !== T.GRASS) continue;
+        const flap = Math.sin(t2 * 16) > 0 ? 2 : 1;
+        ctx.fillStyle = cols[i % cols.length];
+        ctx.fillRect(Math.round(fx) - flap, Math.round(fy), flap, 1);
+        ctx.fillRect(Math.round(fx) + 1, Math.round(fy), flap, 1);
+        ctx.fillStyle = '#2a1d1a';
+        ctx.fillRect(Math.round(fx), Math.round(fy), 1, 1);
+      }
+    }
     // clouds shadow
     const day = 1 - night;
     if (day > 0.4 && sim.weather.kind === 'clear') {
@@ -1138,6 +1184,38 @@ export class Renderer {
       main.fillStyle = `rgba(230,240,255,${0.65 * w.flash * w.flash})`;
       main.fillRect(0, 0, this.canvas.width, this.canvas.height);
     }
+  }
+
+  private drawSeason(dt: number) {
+    const sim = this.sim;
+    const ss = this.season;
+    if (ss === 'summer') { this.seasonBits.length = 0; return; }
+    const ctx = this.ctx;
+    const cw = this.canvas.width;
+    const ch = this.canvas.height;
+    const d = this.dpr;
+    const sp = Math.min(dt, 0.05) * (sim.paused ? 0 : Math.max(0.3, Math.min(sim.speed, 3)));
+    const target = Math.floor((ss === 'winter' ? 170 : ss === 'autumn' ? 38 : 30) * (cw * ch) / (1400 * 800 * d * d));
+    while (this.seasonBits.length < target) {
+      this.seasonBits.push({ x: Math.random() * cw, y: Math.random() * ch, vx: 0, vy: 0, ph: Math.random() * 6, s: 0.6 + Math.random() * 0.8 });
+    }
+    if (this.seasonBits.length > target) this.seasonBits.length = target;
+    const cols = ss === 'autumn' ? ['#d97a24', '#b8402a', '#e6b034'] : ss === 'spring' ? ['#ffb3d1', '#ffd6e6', '#ffffff'] : ['#ffffff'];
+    ctx.save();
+    for (let i = 0; i < this.seasonBits.length; i++) {
+      const b = this.seasonBits[i];
+      b.ph += sp * (ss === 'winter' ? 1.5 : 2.2);
+      const fall = (ss === 'winter' ? 38 : 26) * b.s * d;
+      b.y += fall * sp;
+      b.x += (Math.sin(b.ph) * 22 * d + (ss === 'winter' ? 8 : 14) * d) * sp;
+      if (b.y > ch + 6) { b.y = -6; b.x = Math.random() * cw; }
+      if (b.x > cw + 6) b.x = -6;
+      ctx.fillStyle = cols[i % cols.length];
+      ctx.globalAlpha = ss === 'winter' ? 0.9 : 0.85;
+      const sz = (ss === 'winter' ? 2 : 3) * d * (0.8 + b.s * 0.3);
+      ctx.fillRect(Math.round(b.x), Math.round(b.y), Math.round(sz), Math.round(ss === 'autumn' ? sz * 0.7 : sz));
+    }
+    ctx.restore();
   }
 
   private drawSky(dt: number) {

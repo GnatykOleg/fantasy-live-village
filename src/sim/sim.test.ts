@@ -92,3 +92,40 @@ describe('fantasy events', () => {
     expect(sim.log.some((l) => l.key === 'log.treasureFound' || l.key === 'log.treasureLost')).toBe(true);
   });
 });
+
+describe('wolf reaction', () => {
+  it('villagers hide and defenders go after the wolf', () => {
+    const sim = new Simulation(3, 60, 12 * 60);
+    sim.trigger('wolf');
+    for (let i = 0; i < 60 * 12; i++) sim.update(1 / 60);
+    const v = sim.agents.filter((a) => a.kind === 'villager');
+    const hiding = v.filter((a) => a.task?.kind === 'hide').length;
+    const defending = v.filter((a) => a.task?.kind === 'defend').length;
+    expect(hiding).toBeGreaterThan(v.length * 0.5);
+    expect(defending).toBeGreaterThan(0);
+  });
+});
+
+describe('stress', () => {
+  it('survives several seeds with every event and keeps agents sane', () => {
+    const kinds = ['fair', 'storm', 'fire', 'trader', 'festival', 'wolf', 'dragon', 'meteor', 'eclipse', 'treasure', 'unicorn', 'fog'] as const;
+    for (const seed of [1, 2, 3, 99, 4242]) {
+      const sim = new Simulation(seed, 100);
+      let t = 0;
+      for (let i = 0; i < 60 * 300 * 2; i++) {
+        if (i % (60 * 40) === 0) sim.trigger(kinds[(t++ + seed) % kinds.length]);
+        sim.update(1 / 60);
+      }
+      for (const a of sim.agents) {
+        expect(Number.isFinite(a.x) && Number.isFinite(a.y)).toBe(true);
+        expect(a.x).toBeGreaterThan(-8);
+        expect(a.x).toBeLessThan(72);
+        expect(a.needs.hunger).toBeGreaterThanOrEqual(0);
+        expect(a.needs.mood).toBeLessThanOrEqual(100);
+      }
+      const walkers = sim.agents.filter((a) => a.kind === 'villager' && a.inside < 0);
+      const frozen = walkers.filter((a) => !a.task && !a.path && !a.talk);
+      expect(frozen.length).toBeLessThan(walkers.length * 0.2 + 1);
+    }
+  }, 60000);
+});

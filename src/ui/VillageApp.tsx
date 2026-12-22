@@ -4,6 +4,7 @@ import { Simulation, type LogEntry } from '../sim/sim';
 import { PROFESSIONS } from '../sim/professions';
 import { tr, firstName, surname, type Lang, type Params } from '../i18n/dict';
 import { Renderer } from '../render/renderer';
+import type { Season } from '../render/pixel';
 import type { EventKind } from '../sim/events';
 import type { Agent } from '../sim/agent';
 import type { Building } from '../sim/world';
@@ -30,7 +31,10 @@ function bcardOf(sim: Simulation, b: Building): BCard {
   return { id: b.id, name: { key: `b.${b.name}`, params: { fam: b.famIdx } }, kind: b.kind, occupants: b.occupants, burning: b.burning > 0, residents };
 }
 
+interface Person { id: number; emoji: string; prof: string; action: Sx; mood: number }
+
 interface Hud {
+  people: Person[];
   hour: number; day: number; weather: string; pop: number; speed: number; paused: boolean;
   log: LogEntry[]; banners: string[]; summon: boolean; bcard: BCard | null;
   card: null | {
@@ -69,6 +73,13 @@ export default function VillageApp() {
   const langRef = useRef<Lang>('en');
   const [logOpen, setLogOpen] = useState(true);
   const [evOpen, setEvOpen] = useState(true);
+  const [season, setSeason] = useState<Season>('summer');
+  const [listOpen, setListOpen] = useState(false);
+  const listRef = useRef(false);
+  const [query, setQuery] = useState('');
+  const [uiHidden, setUiHidden] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [tip, setTip] = useState<{ x: number; y: number; id: number } | null>(null);
   const [sound, setSound] = useState({ muted: false, music: 50, sfx: 70, started: false });
 
   useEffect(() => {
@@ -77,8 +88,11 @@ export default function VillageApp() {
       const sl = localStorage.getItem(SAVE_KEY + '-lang');
       const l: Lang = params.get('lang') === 'en' || params.get('lang') === 'uk' ? (params.get('lang') as Lang) : sl === 'uk' || sl === 'en' ? sl : navigator.language.toLowerCase().startsWith('uk') ? 'uk' : 'en';
       langRef.current = l; setLang(l);
-      setLogOpen(localStorage.getItem(SAVE_KEY + '-log') !== '0');
+      setLogOpen(localStorage.getItem(SAVE_KEY + '-log') !== '0' && window.innerWidth > 900);
+      if (window.innerWidth <= 900) setEvOpen(false);
     } catch { /* ignore */ }
+    const qs = params.get('season') ?? (() => { try { return localStorage.getItem(SAVE_KEY + '-season'); } catch { return null; } })();
+    const initSeason = (['spring', 'summer', 'autumn', 'winter'] as const).find((x) => x === qs);
     let saved: { seed?: number; pop?: number; minutes?: number } = {};
     try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); } catch { /* ignore */ }
     const seed = Number(params.get('seed') ?? saved.seed ?? 20240611);
@@ -109,6 +123,7 @@ export default function VillageApp() {
     resize();
     rend.zoom = Math.max(1.6, Math.min(2.6, window.innerWidth / 640));
     rend.centerOn(30, 19);
+    if (initSeason) { rend.setSeason(initSeason); setSeason(initSeason); }
     window.addEventListener('resize', resize);
     (window as unknown as Record<string, unknown>).__village = { sim, rend };
 
@@ -121,8 +136,18 @@ export default function VillageApp() {
       drag = { x: e.clientX, y: e.clientY, moved: 0 };
       canvas.classList.add('drag');
     };
+    let lastTip = 0;
     const move = (e: PointerEvent) => {
-      if (!drag) return;
+      if (!drag) {
+        const nowT = performance.now();
+        if (nowT - lastTip > 80 && e.pointerType === 'mouse') {
+          lastTip = nowT;
+          const hov = rend.pick(e.clientX, e.clientY);
+          setTip((o) => (hov ? { x: e.clientX, y: e.clientY, id: hov.id } : o ? null : o));
+        }
+        return;
+      }
+      setTip(null);
       const dx = e.clientX - drag.x;
       const dy = e.clientY - drag.y;
       drag.moved += Math.abs(dx) + Math.abs(dy);
@@ -173,6 +198,7 @@ export default function VillageApp() {
       wake();
       keys.add(e.code);
       if (e.code === 'Space') { sim.paused = !sim.paused; e.preventDefault(); }
+      if (e.key === 'h' || e.key === 'H') setUiHidden((v) => !v);
       if (e.key === '1') { sim.speed = 1; sim.paused = false; }
       if (e.key === '2') { sim.speed = 2; sim.paused = false; }
       if (e.key === '3') { sim.speed = 4; sim.paused = false; }
@@ -213,6 +239,7 @@ export default function VillageApp() {
       const banners = [ev.fire ? 'fire' : '', ev.wolf ? 'wolf' : '', s.dragon ? 'dragon' : '', s.magic ? s.magic.kind : '', s.treasure ? 'treasure' : '', s.unicorn ? 'unicorn' : '', ev.fair ? 'fair' : '', ev.festival ? 'festival' : '', ev.trader ? 'trader' : ''].filter(Boolean);
       setHud({
         hour: s.hour, day: s.day, weather: s.weather.kind, pop: s.population, speed: s.speed, paused: s.paused,
+        people: listRef.current ? s.agents.filter((a) => a.kind === 'villager').map((a) => ({ id: a.id, emoji: PROFESSIONS[a.prof].emoji, prof: a.prof, action: s.taskLabel(a), mood: a.needs.mood })) : [],
         log: s.log.slice(-9), banners, card: sel ? cardOf(s, sel) : null, summon: summonRef.current,
         bcard: bselRef.current !== null ? bcardOf(s, s.world.buildings[bselRef.current]) : null,
       });
@@ -315,6 +342,16 @@ export default function VillageApp() {
   }, [lang, hud !== null]);
   const ic = (x: string) => x.split(' ')[0];
   const toggleEv = () => setEvOpen((o) => !o);
+  const toggleList = () => setListOpen((o) => { listRef.current = !o; return !o; });
+  const changeSeason = (s: Season) => {
+    setSeason(s);
+    rendRef.current?.setSeason(s);
+    try { localStorage.setItem(SAVE_KEY + '-season', s); } catch { /* ignore */ }
+  };
+  const zoomBy = (k: number) => {
+    const r = rendRef.current;
+    if (r) r.zoomAt(window.innerWidth / 2, window.innerHeight / 2, k);
+  };
   const toggleLog = () => {
     setLogOpen((o) => { try { localStorage.setItem(SAVE_KEY + '-log', o ? '0' : '1'); } catch { /* ignore */ } return !o; });
   };
@@ -323,27 +360,36 @@ export default function VillageApp() {
     <>
       <canvas ref={canvasRef} />
       {hud && (
-        <>
+        <div style={{ display: uiHidden ? 'none' : 'contents' }}>
           <div className="panel top">
             <span><b>{fmtTime(hud.hour)}</b> {partIcon[partKey(hud.hour)]} {T(`part.${partKey(hud.hour)}`)}</span>
             <span>{T('ui.day')} <b>{hud.day}</b></span>
             <span>{WEATHER_ICON[hud.weather]} {T(`weather.${hud.weather}`)}</span>
-            <span>👥 <b>{hud.pop}</b></span>
+            <button className={`btn ${listOpen ? 'on' : ''}`} onClick={toggleList} title={T('ui.people')}>👥 <b>{hud.pop}</b></button>
             <div className="sep" />
             <span style={{ display: 'flex', gap: 4 }}>
               <button className={`btn ${hud.paused ? 'on' : ''}`} onClick={() => setSpeed(0)}>⏸</button>
               {[1, 2, 4].map((v) => <button key={v} className={`btn ${!hud.paused && hud.speed === v ? 'on' : ''}`} onClick={() => setSpeed(v)}>x{v}</button>)}
             </span>
+            <button className="btn menubtn" onClick={() => setMenuOpen((o) => !o)}>⚙</button>
+            <div className={`extra ${menuOpen ? 'open' : ''}`}>
             <div className="sep" />
             <label>{T('ui.residents')}: <b>{pop}</b>{' '}
               <input type="range" min={5} max={100} value={pop} onChange={(e) => { const v = Number(e.target.value); setPop(v); simRef.current?.setPopulation(v); }} />
             </label>
+            <div className="sep" />
+            <span style={{ display: 'flex', gap: 4 }}>
+              {([['spring', '🌸'], ['summer', '☀️'], ['autumn', '🍂'], ['winter', '❄️']] as [Season, string][]).map(([k, ic2]) => (
+                <button key={k} className={`btn ${season === k ? 'on' : ''}`} title={T(`season.${k}`)} onClick={() => changeSeason(k)}>{ic2}</button>
+              ))}
+            </span>
             <div className="sep" />
             <button className="btn" onClick={newVillage} title="seed">{T('ui.newVillage')}</button>
             <div className="sep" />
             <span style={{ display: 'flex', gap: 4 }}>
               {(['uk', 'en'] as Lang[]).map((l) => <button key={l} className={`btn ${lang === l ? 'on' : ''}`} onClick={() => changeLang(l)}>{l.toUpperCase()}</button>)}
             </span>
+            </div>
           </div>
           {hud.banners.length > 0 && <div className="panel banner" onClick={focusEvent} style={{ cursor: 'pointer' }}>{hud.banners.map((b) => T(`banner.${b}`)).join('  ·  ')} · <u>{T('banner.show')}</u></div>}
           {hud.summon && <div className="panel banner" style={{ top: 100 }}>{T('banner.summon')}</div>}
@@ -422,9 +468,43 @@ export default function VillageApp() {
               )}
             </div>
           )}
+          <div className="zoombtns panel">
+            <button className="btn" onClick={() => zoomBy(1.25)} title="+">＋</button>
+            <button className="btn" onClick={() => zoomBy(0.8)} title="−">－</button>
+          </div>
           <div className="panel mini"><canvas ref={miniRef} width={256} height={160} onClick={onMini} /></div>
+          {listOpen && (
+            <div className="panel people">
+              <h4 style={{ display: 'flex', justifyContent: 'space-between', cursor: 'pointer' }} onClick={toggleList}><span>👥 {T('ui.people')}</span><span>✕</span></h4>
+              <input className="search" placeholder={T('ui.search')} value={query} onChange={(e) => setQuery(e.target.value)} />
+              <div className="plist">
+                {hud.people
+                  .map((p) => ({ p, name: nm(p.id) }))
+                  .filter(({ p, name }) => !query || `${name} ${T(`prof.${p.prof}`)}`.toLowerCase().includes(query.toLowerCase()))
+                  .map(({ p, name }) => (
+                    <div key={p.id} className="prow" onClick={() => selectAgent(p.id)}>
+                      <span>{p.emoji}</span>
+                      <span className="pn"><b>{name}</b><small>{T(`prof.${p.prof}`)} · {sx(p.action)}</small></span>
+                      <span className="pm">{p.mood > 75 ? '😄' : p.mood > 50 ? '🙂' : p.mood > 30 ? '😐' : '😢'}</span>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
+          {tip && !hud.card && (() => {
+            const ag = simRef.current?.getAgent(tip.id);
+            if (!ag) return null;
+            const isV = ag.kind === 'villager';
+            return (
+              <div className="tip" style={{ left: tip.x + 14, top: tip.y + 14 }}>
+                <b>{isV ? nm(ag.id) : ag.kind === 'wolf' ? T('visitor.wolf') : ag.kind === 'trader' ? T('visitor.trader') : '🐾'}</b>
+                {isV && <div>{PROFESSIONS[ag.prof].emoji} {T(`prof.${ag.prof}`)}</div>}
+                {isV && simRef.current && <div className="dim">{sx(simRef.current.taskLabel(ag))}</div>}
+              </div>
+            );
+          })()}
           <div className="panel hint">{T('hint')}</div>
-        </>
+        </div>
       )}
       {!hud && <canvas ref={miniRef} style={{ display: 'none' }} />}
       {hud && !sound.started && !sound.muted && <div className="panel soundhint">{T('sound.hint')}</div>}
