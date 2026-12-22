@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import { Simulation, DAY_SECONDS } from './sim';
+
+function advanceToHour(s: Simulation, h: number) {
+  let guard = 0;
+  while (Math.abs(s.hour - h) > 0.05 && guard++ < 200000) s.step(1 / 20);
+}
+
+describe('simulation', () => {
+  it('is deterministic for the same seed', () => {
+    const a = new Simulation(42, 30);
+    const b = new Simulation(42, 30);
+    a.advance(40);
+    b.advance(40);
+    expect(a.agents.map((x) => [x.x.toFixed(3), x.y.toFixed(3), x.task?.kind])).toEqual(b.agents.map((x) => [x.x.toFixed(3), x.y.toFixed(3), x.task?.kind]));
+    expect(a.log.length).toBe(b.log.length);
+  });
+
+  it('different seeds give different villages', () => {
+    const a = new Simulation(1, 20);
+    const b = new Simulation(2, 20);
+    expect(a.agents.map((x) => `${x.nameIdx}${x.look.hair}`).join()).not.toBe(b.agents.map((x) => `${x.nameIdx}${x.look.hair}`).join());
+  });
+
+  it('most villagers are asleep indoors at 3am and at work in the morning', () => {
+    const s = new Simulation(7, 40, 20 * 60);
+    advanceToHour(s, 3);
+    const v = s.agents.filter((a) => a.kind === 'villager' && a.prof !== 'guard' && a.prof !== 'baker' && a.prof !== 'innkeeper' && a.prof !== 'bard');
+    const asleep = v.filter((a) => a.inside === a.home && a.anim === 'sleep').length;
+    expect(asleep / v.length).toBeGreaterThan(0.7);
+    advanceToHour(s, 10.5);
+    const farmers = s.agents.filter((a) => a.prof === 'farmer');
+    const smiths = s.agents.filter((a) => a.prof === 'smith');
+    const busy = [...farmers, ...smiths].filter((a) => a.task && ['work', 'eat', 'wage', 'deliver'].includes(a.task.kind)).length;
+    expect(busy / (farmers.length + smiths.length)).toBeGreaterThan(0.6);
+  });
+
+  it('handles 100 villagers through a full day and events without errors', () => {
+    const s = new Simulation(5, 100);
+    s.trigger('trader');
+    s.trigger('fair');
+    s.advance(60);
+    s.trigger('fire');
+    s.advance(60);
+    s.trigger('storm');
+    s.advance(30);
+    s.trigger('wolf');
+    s.trigger('dragon');
+    s.advance(DAY_SECONDS);
+    expect(s.agents.filter((a) => a.kind === 'villager').length).toBe(100);
+    expect(s.agents.some((a) => a.kind === 'pet')).toBe(true);
+    for (const a of s.agents) {
+      expect(Number.isFinite(a.x) && Number.isFinite(a.y)).toBe(true);
+    }
+  });
+
+  it('changing population keeps survivors', () => {
+    const s = new Simulation(3, 40);
+    s.setPopulation(10);
+    expect(s.agents.filter((a) => a.kind === 'villager').length).toBe(10);
+    s.setPopulation(60);
+    expect(s.agents.filter((a) => a.kind === 'villager').length).toBe(60);
+  });
+});
