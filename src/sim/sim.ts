@@ -5,7 +5,7 @@ import { PROFESSIONS, buildRoster, type Personality, type ProfId } from './profe
 import { chooseIntent, isEvening, isSleepTime, isWorkTime, scheduleFor, scoreIntents } from './ai';
 import { emptyInv, type Agent, type Step, type Task, type Anim } from './agent';
 import {
-  decidePet, tickCreatures, type Dragon, type Ghost,
+  decidePet, tickCreatures, type Dragon, type Ghost, type MagicEvent, type Treasure, type Unicorn,
   decideVisitor, newEventState, newWeather, startEvent, tickEvents, untilMet, villagerOverride,
   type EventKind,
 } from './events';
@@ -53,6 +53,9 @@ export class Simulation {
   weather = newWeather();
   population = 0;
   dragon: Dragon | null = null;
+  magic: MagicEvent | null = null;
+  treasure: Treasure | null = null;
+  unicorn: Unicorn | null = null;
   ghost: Ghost | null = null;
   private acc = 0;
   private nextId = 0;
@@ -729,6 +732,22 @@ export class Simulation {
         });
         if (r.chance(0.08)) this.addLog('🥧', 'log.picnic', { who: a.id, g: a.gender });
         break;
+      case 'loot': {
+        const tr = this.treasure;
+        if (tr && Math.hypot(a.x - tr.x, a.y - tr.y) < 2.2) {
+          this.treasure = null;
+          a.coins += 25;
+          a.bubble = '🤑';
+          a.bubbleT = 4;
+          this.emit('coin', a.x, a.y);
+          this.emit('fanfare', a.x, a.y);
+          this.addLog('💎', 'log.treasureFound', { who: a.id, g: a.gender });
+        } else {
+          a.bubble = '😞';
+          a.bubbleT = 2;
+        }
+        break;
+      }
       case 'wish':
         if (a.coins > 0) a.coins -= 1;
         this.emit('splash', a.x, a.y);

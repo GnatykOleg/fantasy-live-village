@@ -13,7 +13,7 @@ URL params: `?seed=123&pop=60&hour=19.5&lang=en` (seed, population, start hour, 
 Controls: drag or WASD — camera, wheel — zoom, `Space` — pause, `1/2/3` — speed, `M` — sound, `Esc` — deselect.
 Interaction: click a villager for a card (call, feed, cheer up, give coins, rest), right-click the map to send the selected villager; click a building to see who is inside and who lives there; click the campfire to stoke it; the left panel triggers events, weather and time of day; click an event banner to jump to it; the log panel can be collapsed.
 
-Cast: farmers, smiths, bakers, innkeepers, lumberjacks, fishers, merchants, guards, priests, bards, hunters, herbalists, plus a knight (sword practice), a wizard (magic circle), a dwarf miner, an elf archer, an alchemist (bubbling cauldron, occasional explosions), a druid (fairy ring) and a halfling (picnics), pets and children. Rare visitors: a dragon (circles, lands, rests), a ghost near the chapel.
+Cast: farmers, smiths, bakers, innkeepers, lumberjacks, fishers, merchants, guards, priests, bards, hunters, herbalists, plus a knight (sword practice), a wizard (magic circle), a dwarf miner, an elf archer, an alchemist (bubbling cauldron, occasional explosions), a druid (fairy ring) and a halfling (picnics), pets and children. Rare visitors and events: a dragon (circles, lands, rests), a ghost near the chapel, a unicorn, a meteor shower, a rainbow, a fairy swarm, an eclipse and a hidden treasure chest that villagers race to find.
 
 Sound and music are synthesized with WebAudio (`src/audio/engine.ts`, no asset files). Audio starts after the first click.
 

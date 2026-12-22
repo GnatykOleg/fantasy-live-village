@@ -216,8 +216,8 @@ export class AudioEngine {
   }
 
   private pickMood(sim: Simulation, night: boolean): Mood {
-    if (sim.ev.fire || sim.ev.wolf) return 'tense';
-    if (sim.ev.festival || sim.ev.fair) return 'festive';
+    if (sim.ev.fire || sim.ev.wolf || sim.magic?.kind === 'eclipse') return 'tense';
+    if (sim.ev.festival || sim.ev.fair || sim.unicorn || sim.treasure || sim.magic?.kind === 'fairies' || sim.magic?.kind === 'rainbow') return 'festive';
     if (sim.weather.kind === 'storm') return 'storm';
     return night ? 'night' : 'day';
   }
