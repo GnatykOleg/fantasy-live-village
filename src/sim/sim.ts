@@ -696,6 +696,59 @@ export class Simulation {
         });
         if (r.chance(0.18)) this.addLog('✨', 'log.magic', { who: a.id, g: a.gender });
         break;
+      case 'brew':
+        this.emit('splash', a.x, a.y);
+        if (st.herb >= 1) {
+          st.herb -= 1;
+          a.coins += 2;
+          if (r.chance(0.12)) {
+            a.bubble = '💥';
+            a.bubbleT = 2.5;
+            this.emit('clash', a.x, a.y);
+            this.nearby(a.x, a.y, 6, (o) => { if (o.kind === 'villager') { o.bubble = '😲'; o.bubbleT = 2; } });
+            this.addLog('💥', 'log.potionBoom', { who: a.id, g: a.gender });
+          } else if (r.chance(0.1)) {
+            this.addLog('🧪', 'log.potion', { who: a.id, g: a.gender });
+          }
+        } else {
+          a.bubble = '🌿❓';
+          a.bubbleT = 2;
+        }
+        break;
+      case 'grow':
+        this.nearby(a.x, a.y, 8, (o) => {
+          if (o.kind === 'villager') o.needs.mood = Math.min(100, o.needs.mood + 1.3);
+        });
+        if (r.chance(0.1)) this.addLog('🌳', 'log.druid', { who: a.id, g: a.gender });
+        break;
+      case 'picnic':
+        a.needs.hunger = Math.min(100, a.needs.hunger + 6);
+        a.needs.mood = Math.min(100, a.needs.mood + 2);
+        this.nearby(a.x, a.y, 5, (o) => {
+          if (o.kind === 'villager') o.needs.mood = Math.min(100, o.needs.mood + 1);
+        });
+        if (r.chance(0.08)) this.addLog('🥧', 'log.picnic', { who: a.id, g: a.gender });
+        break;
+      case 'wish':
+        if (a.coins > 0) a.coins -= 1;
+        this.emit('splash', a.x, a.y);
+        a.needs.mood = Math.min(100, a.needs.mood + 6);
+        break;
+      case 'stars':
+        a.needs.mood = Math.min(100, a.needs.mood + 3);
+        break;
+      case 'potion':
+        if (a.coins >= 3) {
+          a.coins -= 3;
+          a.needs.energy = Math.min(100, a.needs.energy + 25);
+          a.needs.mood = Math.min(100, a.needs.mood + 10);
+          a.bubble = r.pick(['🤩', '🥴', '💪']);
+          a.bubbleT = 3;
+          this.emit('coin', a.x, a.y);
+          const al = this.agents.find((o) => o.prof === 'alchemist' && o.kind === 'villager');
+          if (al) al.coins += 3;
+        }
+        break;
       case 'perform':
         a.coins += r.chance(0.5) ? 1 : 0;
         this.nearby(a.x, a.y, 6, (o) => {
@@ -938,6 +991,12 @@ export class Simulation {
         return job([goSt(st ?? world.stations.elf[0]), { k: 'do', dur: 34, anim: 'work', emoji: '🏹', fx: 'wage' }]);
       case 'wizard':
         return job([goSt(st ?? world.stations.wizard[0]), { k: 'do', dur: 40, anim: 'work', emoji: '✨', fx: 'cast' }]);
+      case 'alchemist':
+        return job([goSt(st ?? world.stations.alchemist[0]), { k: 'do', dur: 40, anim: 'work', emoji: '🧪', fx: 'brew' }]);
+      case 'druid':
+        return job([goSt(st ?? world.stations.druid[0]), { k: 'do', dur: 42, anim: 'pray', emoji: '🌳', fx: 'grow' }]);
+      case 'halfling':
+        return job([goSt(st ?? world.stations.halfling[0]), { k: 'do', dur: 34, anim: 'sit', emoji: '🥧', fx: 'picnic' }]);
       case 'dwarf':
         return job([goSt(st ?? world.stations.dwarf[0]), { k: 'do', dur: 42, anim: 'work', emoji: '⛏️', fx: 'produce' }]);
       case 'smith':
@@ -1028,6 +1087,10 @@ export class Simulation {
       { k: 'do', dur: 10, anim: 'idle', emoji: '🚶' },
     ]));
     opts.push(this.mk('relax', 'task.prayChapel', '🙏', [{ k: 'go', x: 11 + r.int(2), y: 17, spread: true }, { k: 'do', dur: 18, anim: 'pray', emoji: '🙏', fx: 'pray' }]));
+    const wf = world.wellFront;
+    if (a.coins >= 1) opts.push(this.mk('relax', 'task.wish', '🪙', [{ k: 'go', x: wf.x, y: wf.y, spread: true }, { k: 'do', dur: 10, anim: 'idle', emoji: '🪙', fx: 'wish' }]));
+    if (this.hour >= 20 || this.hour < 4) opts.push(this.mk('relax', 'task.stargaze', '🌠', [{ k: 'go', x: 20 + r.int(24), y: 18 + r.int(4), spread: true }, { k: 'do', dur: 30, anim: 'sit', emoji: r.pick(['🌠', '✨', '🌙']), fx: 'stars' }]));
+    if (a.coins >= 3) opts.push(this.mk('relax', 'task.potionShop', '🧪', [{ k: 'go', x: 43, y: 31, spread: true }, { k: 'do', dur: 12, anim: 'idle', emoji: '🧪', fx: 'potion' }]));
     opts.push(this.mk('relax', 'task.warm', '🔥', [{ k: 'go', x: 31 + r.int(3), y: 21 + r.int(3), spread: true }, { k: 'do', dur: 25, anim: 'sit', emoji: '🔥' }]));
     if (a.prof === 'child') opts.push(this.mk('relax', 'task.tag', '😄', [{ k: 'go', x: 20 + r.int(20), y: 18 + r.int(6), spread: true, run: true }, { k: 'do', dur: 10, anim: 'play', emoji: '😄' }]));
     return r.pick(opts);

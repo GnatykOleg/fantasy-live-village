@@ -62,3 +62,14 @@ describe('simulation', () => {
     expect(s.agents.filter((a) => a.kind === 'villager').length).toBe(60);
   });
 });
+
+describe('new fantasy cast', () => {
+  it('alchemist, druid and halfling have reachable work stations', async () => {
+    const { Simulation } = await import('./sim');
+    const sim = new Simulation(7, 100);
+    for (const prof of ['alchemist', 'druid', 'halfling'] as const) {
+      expect(sim.agents.some((a) => a.prof === prof)).toBe(true);
+      expect(sim.world.stations[prof].length).toBeGreaterThan(0);
+    }
+  });
+});

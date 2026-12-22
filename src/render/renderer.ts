@@ -6,7 +6,7 @@ import { PROFESSIONS } from '../sim/professions';
 import { PAL, mkCanvas } from './pixel';
 import {
   TS, bakeGround, makeAnvil, makeBarrel, makeBench, makeBoat, makeBush, makeCart, makeCrate, makeDock, makeFence,
-  makeHaystack, makeRock, makeDummy, makeTarget, makeOre, makeScarecrow, makeSign, makeStall, makeTool, makeTorch, makeTree, makeWell, makeWoodpile,
+  makeHaystack, makeRock, makeDummy, makeTarget, makeOre, makeCauldron, makeRing, makePicnic, makeScarecrow, makeSign, makeStall, makeTool, makeTorch, makeTree, makeWell, makeWoodpile,
   waterFrames, type Sprite,
 } from './tiles';
 import { makeBuildingSprite, type BuildingSprite } from './buildings';
@@ -120,6 +120,9 @@ export class Renderer {
       case 'dummy': s = makeDummy(); break;
       case 'target': s = makeTarget(); break;
       case 'ore': s = makeOre(); break;
+      case 'cauldron': s = makeCauldron(); break;
+      case 'ring': s = makeRing(); break;
+      case 'picnic': s = makePicnic(); break;
       default: return null;
     }
     this.sprites.set(key, s);
@@ -136,7 +139,7 @@ export class Renderer {
     const list: DrawItem[] = [];
     for (const p of this.sim.world.props) {
       if (p.kind === 'campfire' || p.kind === 'dock' || p.kind === 'boat' || p.kind === 'circle') continue;
-      list.push({ sortY: p.kind === 'bench' && p.dir === 3 ? (p.y + 0.4) * TS : (p.y + 1) * TS, kind: 0, ref: p });
+      list.push({ sortY: p.kind === 'ring' || p.kind === 'picnic' ? p.y * TS - 6 : p.kind === 'bench' && p.dir === 3 ? (p.y + 0.4) * TS : (p.y + 1) * TS, kind: 0, ref: p });
     }
     for (const b of this.sim.world.buildings) list.push({ sortY: (b.y + b.h) * TS - 2, kind: 1, ref: b });
     list.sort((a, b) => a.sortY - b.sortY);
@@ -764,6 +767,12 @@ export class Renderer {
     // magic, mining sparks and arrows
     for (const a of agents) {
       if (a.kind !== 'villager' || a.anim !== 'work') continue;
+      if (a.prof === 'alchemist' && this.sparks.length < 220 && Math.random() < 0.3) {
+        this.sparks.push({ x: 43 * TS + 8 + (Math.random() - 0.5) * 8, y: 29 * TS - 2, vx: (Math.random() - 0.5) * 4, vy: -10 - Math.random() * 8, life: 0, max: 1.2, size: 2, col: ['#7bffb0', '#d6ffe6', '#b6ff7b'][(Math.random() * 3) | 0] });
+      }
+      if (a.prof === 'druid' && this.sparks.length < 220 && Math.random() < 0.25) {
+        this.sparks.push({ x: a.x * TS + (Math.random() - 0.5) * 22, y: a.y * TS - 2, vx: (Math.random() - 0.5) * 3, vy: -6 - Math.random() * 6, life: 0, max: 1.6, size: 1, col: ['#a8ff9a', '#ffe27a', '#ff9ad0'][(Math.random() * 3) | 0] });
+      }
       if (a.prof === 'wizard' && this.sparks.length < 220 && Math.random() < 0.5) {
         this.sparks.push({ x: a.x * TS + (Math.random() - 0.5) * 16, y: a.y * TS - 4 - Math.random() * 8, vx: (Math.random() - 0.5) * 6, vy: -8 - Math.random() * 10, life: 0, max: 1.1, size: 2, col: ['#7fd0ff', '#c59aff', '#ffffff', '#ffe27a'][(Math.random() * 4) | 0] });
       }
@@ -1018,6 +1027,14 @@ export class Renderer {
       if (this.casting()) {
         const c = sim.world.props.find((q) => q.kind === 'circle');
         if (c) glow(c.x * TS + 8, c.y * TS + 6, 60, [120, 150, 255], 0.9 * Math.max(k, 0.5));
+      }
+      if (sim.agents.some((a) => a.prof === 'alchemist' && a.anim === 'work' && a.inside < 0)) {
+        const c = sim.world.props.find((q) => q.kind === 'cauldron');
+        if (c) glow(c.x * TS + 8, c.y * TS + 4, 40, [110, 255, 160], 0.75 * (0.8 + 0.2 * Math.sin(this.t * 6)));
+      }
+      if (sim.agents.some((a) => a.prof === 'druid' && a.anim === 'pray' && a.inside < 0)) {
+        const c = sim.world.props.find((q) => q.kind === 'ring');
+        if (c) glow(c.x * TS + 8, c.y * TS + 4, 44, [160, 255, 190], 0.6);
       }
       if (sim.dragon) {
         const d = sim.dragon;
